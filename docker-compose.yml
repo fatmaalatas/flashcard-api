@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  # MySQL Konteynırı
+  mysql-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: flashcard_db
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    # --- BURAYA EKLEDİK ---
+    volumes:
+      - ./mysql_data:/var/lib/mysql
+    # -----------------------
+
+  # Spring Boot Konteynırı
+  flashcard-app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/flashcard_db?serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+    depends_on:
+      - mysql-db

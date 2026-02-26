@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Erasmus Kelime Kartlarım</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; padding: 20px; }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { text-align: center; color: #2c3e50; }
+
+    /* Form Tasarımı */
+    .form-group { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 30px; }
+    input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 15px;}
+    button { background-color: #27ae60; color: white; padding: 12px; border: none; border-radius: 6px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold;}
+    button:hover { background-color: #219150; }
+
+    /* Kart Tasarımları */
+    .card-container { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+    .card { background: white; width: 220px; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); text-align: center; border-top: 5px solid #2980b9; transition: transform 0.2s;}
+    .card:hover { transform: scale(1.05); }
+    .card h3 { color: #2980b9; margin-top: 0; font-size: 22px;}
+    .card p { color: #555; font-size: 15px; }
+
+    /* Silme Butonu */
+    .delete-btn { background-color: #e74c3c; margin-top: 15px; font-size: 14px; padding: 8px; width: auto; padding-left: 20px; padding-right: 20px;}
+    .delete-btn:hover { background-color: #c0392b; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🎓 Erasmus Kelime Kartlarım</h1>
+
+  <div class="form-group">
+    <input type="text" id="englishWord" placeholder="İngilizce Kelime (Örn: Accomplish)" required>
+    <input type="text" id="turkishMeaning" placeholder="Türkçe Anlamı" required>
+    <input type="text" id="exampleSentence" placeholder="Örnek Cümle">
+    <button onclick="addFlashcard()">Kelimeyi Kaydet</button>
+  </div>
+
+  <div class="form-group" style="background-color: #e8f4f8; border-top: 4px solid #3498db;">
+    <input type="text" id="searchWord" placeholder="Aranacak İngilizce Kelime (Örn: Fascinating)">
+    <button onclick="searchFlashcard()" style="background-color: #2980b9;">🔍 Kelimeyi Ara</button>
+    <button onclick="fetchFlashcards()" style="background-color: #7f8c8d; margin-top: 10px;">📋 Tüm Listeye Dön</button>
+  </div>
+
+  <div class="card-container" id="flashcardList">
+  </div>
+</div>
+
+<script>
+  const apiUrl = 'http://localhost:8080/api/flashcards';
+
+  // 1. Sayfa ilk açıldığında kelimeleri veri tabanından çek (GET)
+  window.onload = fetchFlashcards;
+
+  function fetchFlashcards() {
+      fetch(apiUrl)
+          .then(response => response.json())
+          .then(data => {
+              const list = document.getElementById('flashcardList');
+              list.innerHTML = ''; // Listeyi temizle
+
+              data.forEach(flashcard => {
+                  const card = `
+                      <div class="card">
+                          <h3>${flashcard.englishWord}</h3>
+                          <p><strong>${flashcard.turkishMeaning}</strong></p>
+                          <p><em>"${flashcard.exampleSentence}"</em></p>
+                          <button class="delete-btn" onclick="deleteFlashcard(${flashcard.id})">Ezberledim (Sil)</button>
+                      </div>
+                  `;
+                  list.innerHTML += card;
+              });
+          });
+  }
+
+  // 2. Formdan verileri alıp veri tabanına kaydet (POST)
+  function addFlashcard() {
+      const word = document.getElementById('englishWord').value;
+      const meaning = document.getElementById('turkishMeaning').value;
+      const sentence = document.getElementById('exampleSentence').value;
+
+      if(!word || !meaning) {
+          alert("Lütfen en azından İngilizce kelimeyi ve Türkçe anlamını girin!");
+          return;
+      }
+
+      const newCard = {
+          englishWord: word,
+          turkishMeaning: meaning,
+          exampleSentence: sentence
+      };
+
+      fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newCard)
+      }).then(() => {
+          // Formu temizle ve kartları yeniden yükle
+          document.getElementById('englishWord').value = '';
+          document.getElementById('turkishMeaning').value = '';
+          document.getElementById('exampleSentence').value = '';
+          fetchFlashcards();
+      });
+  }
+
+  // 3. ID'sine göre kelimeyi veri tabanından sil (DELETE)
+  function deleteFlashcard(id) {
+      fetch(`${apiUrl}/${id}`, { method: 'DELETE' })
+          .then(() => fetchFlashcards());
+  }
+
+  // 4. Özel Arama Motoru Fonksiyonumuz (Kelimeye göre GET)
+  function searchFlashcard() {
+      const word = document.getElementById('searchWord').value;
+
+      if(!word) {
+          alert("Lütfen aramak için bir kelime girin!");
+          return;
+      }
+
+      // Yazdığımız o yeni Backend adresine (API'ye) istek atıyoruz
+      fetch(`${apiUrl}/search/${word}`)
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error("Kelime bulunamadı");
+              }
+              return response.json(); // Gelen JSON (ham) veriyi al
+          })
+          .then(flashcard => {
+              const list = document.getElementById('flashcardList');
+              list.innerHTML = ''; // Ekrandaki tüm kartları temizle
+
+              // Sadece aradığımız o tek kelimenin kartını ekrana çiz
+              if (flashcard) {
+                  const card = `
+                      <div class="card">
+                          <h3>${flashcard.englishWord}</h3>
+                          <p><strong>${flashcard.turkishMeaning}</strong></p>
+                          <p><em>"${flashcard.exampleSentence}"</em></p>
+                          <button class="delete-btn" onclick="deleteFlashcard(${flashcard.id})">Ezberledim (Sil)</button>
+                      </div>
+                  `;
+                  list.innerHTML = card;
+              }
+          })
+          .catch(error => {
+              alert("Bu kelime veri tabanında bulunamadı! Harf hatası yapmış olabilir misin?");
+          });
+  }
+</script>
+</body>
+</html>
